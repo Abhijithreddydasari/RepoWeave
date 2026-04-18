@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import ast
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+SUPPORTED_EXTENSIONS = {".py", ".js", ".jsx", ".ts", ".tsx"}
+IGNORED_DIRS = {".git", "node_modules", "dist", "build", ".next", "coverage", "venv", ".venv", "__pycache__"}
+
+
+@dataclass(slots=True)
+class ParsedFile:
+    path: str
+    imports: set[str] = field(default_factory=set)
+    functions: list[str] = field(default_factory=list)
+    classes: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class ParsedRepository:
+    files: dict[str, ParsedFile]
+
+
+class RepositoryParser:
+    IMPORT_RE = re.compile(
+        r"""(?:import\s+(?:.+?\s+from\s+)?|require\()\s*['"](?P<target>[^'"]+)['"]\)?""",
+        re.MULTILINE,
+    )
+
+    def __init__(self, repo_root: Path) -> None:
+        self.repo_root = repo_root
+
+    def parse(self) -> ParsedRepository:
+        files: dict[str, ParsedFile] = {}
+        candidates = list(self._iter_source_files())
+        module_index = self._build_module_index(candidates)
+
+        for file_path in candidates:
+            relative_path = self._relative(file_path)
+            parsed_file = ParsedFile(path=relative_path)
+            if file_path.suffix == ".py":
+                self._parse_python(file_path, parsed_file, module_index)
+            else:
+                self._parse_javascript(file_path, parsed_file)
+            files[relative_path] = parsed_file
+
+        return ParsedRepository(files=files)
+
+    def _iter_source_files(self) -> list[Path]:
+        files: list[Path] = []
+        for path in self.repo_root.rglob("*"):
+            if not path.is_file():
+                continue
+            if any(part in IGNORED_DIRS for part in path.relative_to(self.repo_root).parts):
+                continue
+            if path.suffix.lower() in SUPPORTED_EXTENSIONS:
+                files.append(path)
+        return files
+
+    def _build_module_index(self, files: list[Path]) -> dict[str, str]:
+        index: dict[str, str] = {}
+        for file_path in files:
+            relative_path = self._relative(file_path)
+            without_suffix = relative_path.rsplit(".", 1)[0]
+            dotted = without_suffix.replace("/", ".")
+            index[dotted] = relative_path
+            if dotted.endswith(".__init__"):
+                index[dotted[: -len(".__init__")]] = relative_path
+        return index
+
+    def _parse_python(self, file_path: Path, parsed_file: ParsedFile, module_index: dict[str, str]) -> None:
+        tree = ast.parse(file_path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef):
+                parsed_file.functions.append(node.name)
+            elif isinstance(node, ast.AsyncFunctionDef):
+                parsed_file.functions.append(node.name)
+            elif isinstance(node, ast.ClassDef):
+                parsed_file.classes.append(node.name)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name in module_index:
+                        parsed_file.imports.add(module_index[alias.name])
+                    else:
+                        candidate = f"{alias.name.replace('.', '/')}.py"
+                        if candidate in module_index.values():
+                            parsed_file.imports.add(candidate)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                module_name = node.module
+                if module_name in module_index:
+                    parsed_file.imports.add(module_index[module_name])
+                else:
+                    candidate = f"{module_name.replace('.', '/')}.py"
+                    if candidate in module_index.values():
+                        parsed_file.imports.add(candidate)
+
+    def _parse_javascript(self, file_path: Path, parsed_file: ParsedFile) -> None:
+        content = file_path.read_text(encoding="utf-8")
+        for match in self.IMPORT_RE.finditer(content):
+            target = match.group("target")
+            resolved = self._resolve_js_import(file_path, target)
+            if resolved:
+                parsed_file.imports.add(resolved)
+
+    def _resolve_js_import(self, source_file: Path, target: str) -> str | None:
+        if not target.startswith("."):
+            return None
+        base = (source_file.parent / target).resolve()
+        candidates = []
+        if base.suffix:
+            candidates.append(base)
+        else:
+            for suffix in (".js", ".jsx", ".ts", ".tsx"):
+                candidates.append(base.with_suffix(suffix))
+            for suffix in (".js", ".jsx", ".ts", ".tsx"):
+                candidates.append(base / f"index{suffix}")
+        for candidate in candidates:
+            try:
+                relative = candidate.relative_to(self.repo_root)
+            except ValueError:
+                continue
+            if candidate.exists():
+                return self._relative(relative)
+        return None
+
+    def _relative(self, file_path: Path) -> str:
+        if file_path.is_absolute():
+            file_path = file_path.relative_to(self.repo_root)
+        return file_path.as_posix()

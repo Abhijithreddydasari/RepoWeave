@@ -1,0 +1,1 @@
+{"root":["./src/app.test.tsx","./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/controlsbar.tsx","./src/components/graphview.tsx","./src/components/nodepanel.tsx","./src/services/api.ts","./src/test/setup.ts","./src/types/graph.ts"],"version":"5.9.3"}
