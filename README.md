@@ -32,7 +32,7 @@ Set `VITE_API_BASE_URL` if the API is not running on `http://localhost:8000`.
 
 ## Notes
 
-- Supported languages: Python and JS/TS
-- Analysis is synchronous and stored in memory
-- Summaries are heuristic now, with a pluggable backend seam for future LLM enrichment
+- Supported languages: **Python** and **JS/TS**
+- Analysis is **synchronous** and stored **in memory**
+- Summaries are **heuristic** now, with a **pluggable backend seam** for future LLM enrichment
 - Future builds can add search, clustering, async jobs, focus mode, richer parsing, and path highlighting
