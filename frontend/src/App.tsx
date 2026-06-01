@@ -15,6 +15,12 @@ const initialFilters: GraphFilters = {
 
 function buildVisibleNodeIds(graph: GraphResponse, filters: GraphFilters, selectedNodeId: string | null): Set<string> {
   const allowedTypes = filters.nodeType === "all" ? null : new Set([filters.nodeType]);
+  const filterByType = (node: RepoNode) => !allowedTypes || allowedTypes.has(node.type);
+
+  if (!selectedNodeId) {
+    return new Set(graph.nodes.filter(filterByType).map((node) => node.id));
+  }
+
   const adjacency = new Map<string, Set<string>>();
 
   for (const node of graph.nodes) {
@@ -30,9 +36,8 @@ function buildVisibleNodeIds(graph: GraphResponse, filters: GraphFilters, select
     }
   }
 
-  const roots = selectedNodeId ? [selectedNodeId] : graph.entrypoints.length > 0 ? graph.entrypoints : graph.nodes.slice(0, 1).map((node) => node.id);
   const visited = new Set<string>();
-  const queue: Array<{ id: string; depth: number }> = roots.map((id) => ({ id, depth: 0 }));
+  const queue: Array<{ id: string; depth: number }> = [{ id: selectedNodeId, depth: 0 }];
 
   while (queue.length > 0) {
     const current = queue.shift();
@@ -52,7 +57,7 @@ function buildVisibleNodeIds(graph: GraphResponse, filters: GraphFilters, select
   return new Set(
     [...visited].filter((nodeId) => {
       const node = graph.nodes.find((item) => item.id === nodeId);
-      return node ? allowedTypes.has(node.type) : false;
+      return node ? filterByType(node) : false;
     }),
   );
 }
@@ -74,8 +79,9 @@ export default function App() {
     try {
       const response = await analyzeRepository(repoUrl);
       setGraph(response);
-      const firstNodeId = response.entrypoints[0] ?? response.nodes[0]?.id ?? null;
-      setSelectedNodeId(firstNodeId);
+      setFilters(initialFilters);
+      setSelectedNode(null);
+      setSelectedNodeId(null);
     } catch (caughtError) {
       setGraph(null);
       setSelectedNode(null);

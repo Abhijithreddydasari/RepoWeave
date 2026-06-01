@@ -22,6 +22,20 @@ def test_repository_parser_extracts_python_imports(tmp_path: Path) -> None:
     assert "sample/core.py" in node.imports
 
 
+def test_repository_parser_keeps_python_file_when_ast_parse_fails(tmp_path: Path) -> None:
+    source = tmp_path / "broken.py"
+    source.write_text(
+        "initial_poses{b} = p.getPositionAndOrientation(b)\n",
+        encoding="utf-8",
+    )
+
+    parser = RepositoryParser(tmp_path)
+    parsed = parser.parse()
+
+    assert "broken.py" in parsed.files
+    assert parsed.files["broken.py"].imports == set()
+
+
 def test_repository_parser_extracts_js_and_require_imports(tmp_path: Path) -> None:
     src_dir = tmp_path / "src"
     src_dir.mkdir()

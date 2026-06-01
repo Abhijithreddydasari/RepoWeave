@@ -71,7 +71,10 @@ class RepositoryParser:
         return index
 
     def _parse_python(self, file_path: Path, parsed_file: ParsedFile, module_index: dict[str, str]) -> None:
-        tree = ast.parse(file_path.read_text(encoding="utf-8"))
+        try:
+            tree = ast.parse(file_path.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            return
         for node in ast.walk(tree):
             if isinstance(node, ast.FunctionDef):
                 parsed_file.functions.append(node.name)

@@ -54,6 +54,30 @@ const sampleGraph = {
   counts: { nodes: 2, edges: 1 },
 };
 
+const disconnectedGraph = {
+  repo: { name: "wide-demo", url: "https://github.com/octocat/wide-demo" },
+  nodes: [
+    sampleGraph.nodes[0],
+    {
+      ...sampleGraph.nodes[1],
+      id: "feature.py",
+      name: "feature.py",
+      path: "feature.py",
+      used_by: [],
+    },
+    {
+      ...sampleGraph.nodes[1],
+      id: "helpers.py",
+      name: "helpers.py",
+      path: "helpers.py",
+      used_by: [],
+    },
+  ],
+  edges: [],
+  entrypoints: ["app.py"],
+  counts: { nodes: 3, edges: 0 },
+};
+
 describe("App", () => {
   it("submits a repo url and shows the graph summary", async () => {
     const fetchMock = vi
@@ -85,6 +109,28 @@ describe("App", () => {
       expect.stringMatching(/\/analyze$/),
       expect.objectContaining({ method: "POST" }),
     );
+  });
+
+  it("shows every analyzed node before the user focuses a selected node", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify(disconnectedGraph), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/github repo url/i), {
+      target: { value: "https://github.com/octocat/wide-demo" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /analyze repo/i }));
+
+    await screen.findByRole("heading", { name: "wide-demo" });
+    expect(screen.getByText(/showing 3 of 3 nodes/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /feature\.py/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /helpers\.py/i })).toBeInTheDocument();
   });
 
   it("opens node details when a node card is selected", async () => {
