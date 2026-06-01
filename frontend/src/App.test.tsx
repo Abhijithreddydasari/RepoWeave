@@ -171,6 +171,40 @@ describe("App", () => {
     expect(screen.getByText(/read next/i)).toBeInTheDocument();
   });
 
+  it("returns from focused node view to the full graph", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(disconnectedGraph), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(disconnectedGraph.nodes[0]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/github repo url/i), {
+      target: { value: "https://github.com/octocat/wide-demo" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /analyze repo/i }));
+    await screen.findByRole("heading", { name: "wide-demo" });
+
+    fireEvent.click(screen.getByRole("button", { name: /app\.py/i }));
+    await screen.findByText(/showing 1 of 3 nodes/i);
+
+    fireEvent.click(screen.getByRole("button", { name: /show all/i }));
+
+    await screen.findByText(/showing 3 of 3 nodes/i);
+    expect(screen.getByRole("button", { name: /feature\.py/i })).toBeInTheDocument();
+  });
+
   it("updates visible nodes when filters change", async () => {
     const fetchMock = vi
       .fn()

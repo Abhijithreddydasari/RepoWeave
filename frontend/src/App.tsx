@@ -183,7 +183,14 @@ export default function App() {
         </div>
 
         <div className="side-column">
-          {selectedNodeName ? <p className="selected-label">Focused node: {selectedNodeName}</p> : null}
+          {selectedNodeName ? (
+            <div className="focus-toolbar">
+              <p className="selected-label">Focused node: {selectedNodeName}</p>
+              <button type="button" onClick={() => setSelectedNodeId(null)}>
+                Show all
+              </button>
+            </div>
+          ) : null}
           <NodePanel node={selectedNode} />
         </div>
       </section>

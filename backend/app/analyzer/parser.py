@@ -84,20 +84,60 @@ class RepositoryParser:
                 parsed_file.classes.append(node.name)
             elif isinstance(node, ast.Import):
                 for alias in node.names:
-                    if alias.name in module_index:
-                        parsed_file.imports.add(module_index[alias.name])
-                    else:
-                        candidate = f"{alias.name.replace('.', '/')}.py"
-                        if candidate in module_index.values():
-                            parsed_file.imports.add(candidate)
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                module_name = node.module
-                if module_name in module_index:
-                    parsed_file.imports.add(module_index[module_name])
-                else:
-                    candidate = f"{module_name.replace('.', '/')}.py"
-                    if candidate in module_index.values():
-                        parsed_file.imports.add(candidate)
+                    resolved = self._resolve_python_module(alias.name, module_index)
+                    if resolved and resolved != parsed_file.path:
+                        parsed_file.imports.add(resolved)
+            elif isinstance(node, ast.ImportFrom):
+                for resolved in self._resolve_python_from_import(file_path, node, module_index):
+                    if resolved != parsed_file.path:
+                        parsed_file.imports.add(resolved)
+
+    def _resolve_python_from_import(
+        self,
+        file_path: Path,
+        node: ast.ImportFrom,
+        module_index: dict[str, str],
+    ) -> set[str]:
+        base_module = self._python_import_base(file_path, node)
+        resolved_imports: set[str] = set()
+
+        for alias in node.names:
+            if alias.name == "*":
+                continue
+            alias_module = f"{base_module}.{alias.name}" if base_module else alias.name
+            resolved = self._resolve_python_module(alias_module, module_index)
+            if resolved:
+                resolved_imports.add(resolved)
+
+        base_resolved = self._resolve_python_module(base_module, module_index) if base_module else None
+        if base_resolved and (not resolved_imports or not base_resolved.endswith("__init__.py")):
+            resolved_imports.add(base_resolved)
+
+        return resolved_imports
+
+    def _python_import_base(self, file_path: Path, node: ast.ImportFrom) -> str:
+        if node.level == 0:
+            return node.module or ""
+
+        relative_path = file_path.relative_to(self.repo_root)
+        package_parts = list(relative_path.parent.parts)
+        if relative_path.name == "__init__.py":
+            package_parts = list(relative_path.parent.parts)
+
+        keep_count = max(0, len(package_parts) - (node.level - 1))
+        base_parts = package_parts[:keep_count]
+        if node.module:
+            base_parts.extend(node.module.split("."))
+        return ".".join(base_parts)
+
+    def _resolve_python_module(self, module_name: str, module_index: dict[str, str]) -> str | None:
+        if module_name in module_index:
+            return module_index[module_name]
+
+        candidate = f"{module_name.replace('.', '/')}.py"
+        if candidate in module_index.values():
+            return candidate
+        return None
 
     def _parse_javascript(self, file_path: Path, parsed_file: ParsedFile) -> None:
         content = file_path.read_text(encoding="utf-8")

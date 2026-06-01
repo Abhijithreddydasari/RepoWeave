@@ -211,6 +211,26 @@ select {
   color: #475569;
 }
 
+.focus-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.focus-toolbar p {
+  margin: 0;
+}
+
+.focus-toolbar button {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  padding: 8px 12px;
+}
+
 .status.error {
   margin: 0;
   color: #b91c1c;

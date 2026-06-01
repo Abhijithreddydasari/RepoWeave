@@ -22,6 +22,38 @@ def test_repository_parser_extracts_python_imports(tmp_path: Path) -> None:
     assert "sample/core.py" in node.imports
 
 
+def test_repository_parser_extracts_relative_python_imports(tmp_path: Path) -> None:
+    package_dir = tmp_path / "sample"
+    package_dir.mkdir()
+    (package_dir / "__init__.py").write_text("", encoding="utf-8")
+    (package_dir / "utils.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (package_dir / "core.py").write_text("runner = object()\n", encoding="utf-8")
+    (package_dir / "main.py").write_text(
+        "from . import utils\nfrom .core import runner\n",
+        encoding="utf-8",
+    )
+
+    parser = RepositoryParser(tmp_path)
+    parsed = parser.parse()
+
+    node = parsed.files["sample/main.py"]
+    assert "sample/utils.py" in node.imports
+    assert "sample/core.py" in node.imports
+
+
+def test_repository_parser_extracts_module_imported_from_package(tmp_path: Path) -> None:
+    package_dir = tmp_path / "sample"
+    package_dir.mkdir()
+    (package_dir / "__init__.py").write_text("", encoding="utf-8")
+    (package_dir / "utils.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (package_dir / "main.py").write_text("from sample import utils\n", encoding="utf-8")
+
+    parser = RepositoryParser(tmp_path)
+    parsed = parser.parse()
+
+    assert "sample/utils.py" in parsed.files["sample/main.py"].imports
+
+
 def test_repository_parser_keeps_python_file_when_ast_parse_fails(tmp_path: Path) -> None:
     source = tmp_path / "broken.py"
     source.write_text(

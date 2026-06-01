@@ -1,4 +1,4 @@
-import { Background, Controls, MiniMap, ReactFlow, type Edge, type Node } from "@xyflow/react";
+import { Background, Controls, MarkerType, MiniMap, ReactFlow, Position, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
 import type { RepoEdge, RepoNode } from "../types/graph";
@@ -19,11 +19,15 @@ const colorMap: Record<string, string> = {
 };
 
 function toFlowNodes(nodes: RepoNode[], selectedNodeId: string | null): Node[] {
+  const columnCount = Math.max(1, Math.ceil(Math.sqrt(nodes.length)));
+
   return nodes.map((node, index) => ({
     id: node.id,
+    sourcePosition: Position.Right,
+    targetPosition: Position.Left,
     position: {
-      x: 80 + (index % 4) * 240,
-      y: 60 + Math.floor(index / 4) * 170,
+      x: 80 + (index % columnCount) * 260,
+      y: 60 + Math.floor(index / columnCount) * 160,
     },
     data: {
       label: (
@@ -51,8 +55,11 @@ function toFlowEdges(edges: RepoEdge[]): Edge[] {
     id: `${edge.source}-${edge.target}`,
     source: edge.source,
     target: edge.target,
-    animated: false,
-    style: { stroke: "#64748b", strokeWidth: 1.5 },
+    type: "smoothstep",
+    markerEnd: { type: MarkerType.ArrowClosed, color: "#0f172a" },
+    interactionWidth: 18,
+    zIndex: 2,
+    style: { stroke: "#0f172a", strokeOpacity: 0.8, strokeWidth: 2.4 },
   }));
 }
 
